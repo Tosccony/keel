@@ -52,7 +52,6 @@ func (s *Server) process() *proc.Process {
 	if s.p == nil {
 		sep := string(os.PathListSeparator)
 		s.p = &proc.Process{
-			Path: s.Java,
 			Args: []string{
 				"-Dcatalina.home=" + s.Home,
 				"-Dcatalina.base=" + s.Base,
@@ -68,6 +67,9 @@ func (s *Server) process() *proc.Process {
 			Marker:  "-Dcatalina.base=" + s.Base,
 		}
 	}
+	// Java is set each time: Keel's window asks whether Tomcat is running
+	// before a start has found Java, and Java can change between starts.
+	s.p.Path = s.Java
 	return s.p
 }
 
