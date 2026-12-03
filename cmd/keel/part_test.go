@@ -259,6 +259,11 @@ func TestTomcatPart(t *testing.T) {
 	if !strings.Contains(p.card.detail.Text, "Not installed") {
 		t.Errorf("before the first start: %q", p.card.detail.Text)
 	}
+	// Keel's window checks every part when it opens, before anything has
+	// found Java (issue #6).
+	if svc.Running() {
+		t.Fatal("running before the first start")
+	}
 	p.finishStart(p.runStart())
 	t.Cleanup(func() { svc.Stop(context.Background()) })
 	if !p.running {

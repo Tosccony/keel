@@ -49,6 +49,16 @@ jobs:
         env:
           CGO_ENABLED: "1"
         run: go test -timeout 30m ./...
+      # Tomcat from its card, as students start it: downloads Tomcat and
+      # runs it on the runner's Java 21. It must run, not skip.
+      - name: Tomcat from its card
+        env:
+          CGO_ENABLED: "1"
+          KEEL_TEST_DOWNLOADS: "1"
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          go test -count=1 -v -run '^TestTomcatPart$' ./cmd/keel | tee tomcat-test.log
+          grep -q -- '--- PASS: TestTomcatPart' tomcat-test.log
 
   arm:
     runs-on: windows-11-arm
