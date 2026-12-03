@@ -198,8 +198,25 @@ func TestFTPPart(t *testing.T) {
 	p.finishStart(p.runStart())
 	t.Cleanup(func() { svc.Stop(context.Background()) })
 	user, pass := st.FTPLogin()
-	if !p.running || !strings.Contains(p.card.detail.Text, "User "+user) || !strings.Contains(p.card.detail.Text, pass) {
+	if !p.running || !strings.Contains(p.card.detail.Text, "User "+user) {
 		t.Fatalf("running %v, detail %q", p.running, p.card.detail.Text)
+	}
+	// The password stays hidden, on the card and in the activity log, so a
+	// screenshot or a shared screen doesn't give it away (issue #4).
+	if strings.Contains(p.card.detail.Text, pass) || countContaining(p.logLines(), pass) != 0 {
+		t.Errorf("the password shows: detail %q, log %q", p.card.detail.Text, p.logLines())
+	}
+	menuItem(t, p, "Show password").Action()
+	if !strings.Contains(p.card.detail.Text, "Password "+pass) {
+		t.Errorf("after Show password, detail %q", p.card.detail.Text)
+	}
+	menuItem(t, p, "Hide password").Action()
+	if strings.Contains(p.card.detail.Text, pass) {
+		t.Errorf("after Hide password, detail %q", p.card.detail.Text)
+	}
+	menuItem(t, p, "Copy password").Action()
+	if got := fyne.CurrentApp().Clipboard().Content(); got != pass {
+		t.Errorf("Copy password copied %q", got)
 	}
 	conn, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(svc.server.Port))
 	if err != nil {
@@ -210,6 +227,18 @@ func TestFTPPart(t *testing.T) {
 	if p.running {
 		t.Error("still running after Stop")
 	}
+}
+
+// menuItem finds an item of the part's ⋯ menu by its label.
+func menuItem(t *testing.T, p *part, label string) *fyne.MenuItem {
+	t.Helper()
+	for _, it := range p.menu().Items {
+		if it.Label == label {
+			return it
+		}
+	}
+	t.Fatalf("no %q in the menu", label)
+	return nil
 }
 
 // Tomcat from its card: downloaded on the first start (13 MB; Java comes
