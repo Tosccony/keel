@@ -14,9 +14,10 @@ import (
 
 // ftpService runs the FTP server inside Keel, serving the websites folder.
 type ftpService struct {
-	opts     setup.Options
-	settings *setup.Settings
-	server   *ftp.Server
+	opts         setup.Options
+	settings     *setup.Settings
+	server       *ftp.Server
+	showPassword bool // the card shows the password, not dots, until hidden again
 }
 
 func newFTPService(opts setup.Options) *ftpService {
@@ -35,8 +36,14 @@ func (f *ftpService) Icon() fyne.Resource { return theme.UploadIcon() }
 func (f *ftpService) Running() bool       { return f.server.Running() }
 func (f *ftpService) OpenURL() string     { return "" }
 
+// Detail hides the password unless asked, so a screenshot, a shared
+// screen or a copied activity log doesn't give it away.
 func (f *ftpService) Detail() string {
-	return fmt.Sprintf("ftp://localhost:%d  ·  User %s  ·  Password %s", f.server.Port, f.server.User, f.server.Password)
+	pass := "••••••••"
+	if f.showPassword {
+		pass = f.server.Password
+	}
+	return fmt.Sprintf("ftp://localhost:%d  ·  User %s  ·  Password %s", f.server.Port, f.server.User, pass)
 }
 
 func (f *ftpService) Start(ctx context.Context) (string, error) {
@@ -60,5 +67,11 @@ func (f *ftpService) Menu() []*fyne.MenuItem {
 		fyne.CurrentApp().Clipboard().SetContent(f.server.Password)
 	})
 	copyPass.Icon = theme.ContentCopyIcon()
-	return []*fyne.MenuItem{copyPass}
+	label, icon := "Show password", theme.VisibilityIcon()
+	if f.showPassword {
+		label, icon = "Hide password", theme.VisibilityOffIcon()
+	}
+	show := fyne.NewMenuItem(label, func() { f.showPassword = !f.showPassword })
+	show.Icon = icon
+	return []*fyne.MenuItem{copyPass, show}
 }

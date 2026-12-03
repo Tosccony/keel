@@ -46,9 +46,16 @@ func newWindow(win fyne.Window) *window {
 			left := row[0].(*fyne.Container).Objects
 			left[0].(*widget.Label).SetText(e.at.Format("15:04:05"))
 			left[1].(*widget.Icon).SetResource(e.lvl.icon())
-			row[1].(*widget.Label).SetText(e.msg)
+			row[1].(*widget.Label).SetText(e.row())
 		})
 	w.logList.HideSeparators = true
+	// An entry with more than its row shows opens in full when clicked.
+	w.logList.OnSelected = func(id widget.ListItemID) {
+		w.logList.Unselect(id)
+		if e := w.entries[id]; e.row() != e.msg {
+			w.inform("Activity at "+e.at.Format("15:04:05"), e.msg)
+		}
+	}
 	w.later = func(d time.Duration, f func()) { time.AfterFunc(d, func() { fyne.Do(f) }) }
 	return w
 }
@@ -77,6 +84,17 @@ type logEntry struct {
 }
 
 func (e logEntry) String() string { return e.at.Format("15:04:05") + "  " + e.msg }
+
+// row is what the entry's row in the log shows: its first line. A
+// message of several lines, like a start error quoting a log, would
+// otherwise draw over the rows after it, which are one line high.
+func (e logEntry) row() string {
+	first, rest, more := strings.Cut(e.msg, "\n")
+	if !more || strings.TrimSpace(rest) == "" {
+		return first
+	}
+	return first + "  (click for the rest)"
+}
 
 // icon is the mark shown beside a log line; info lines have none. It's
 // looked up when needed, because theme icons need the app to exist.

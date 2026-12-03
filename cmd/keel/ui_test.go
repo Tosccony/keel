@@ -15,6 +15,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/Tosccony/keel/internal/mariadb"
 	"github.com/Tosccony/keel/internal/setup"
@@ -141,6 +142,64 @@ func TestLogIsCapped(t *testing.T) {
 	if n := len(u.entries); n != maxLogLines {
 		t.Errorf("log has %d lines, want %d", n, maxLogLines)
 	}
+}
+
+// A message of several lines, like a start error quoting a log, takes one
+// row of the activity log like any other, so it can't spill over the rows
+// after it (issue #2). Clicking it shows all of it, and Copy copies all
+// of it.
+func TestLongLogEntryKeepsToItsRow(t *testing.T) {
+	u, w := newTestUI(t)
+	first := "Couldn't start Web server: Apache didn't start: nothing answered on port 80"
+	full := first + "\nlast lines of apache-error.log:\n[mpm_winnt:notice] Child: Starting 64 worker threads."
+	u.log(bad, full)
+
+	row := u.logList.CreateItem()
+	rowHeight := row.MinSize().Height
+	u.logList.UpdateItem(0, row)
+	if h := row.MinSize().Height; h > rowHeight {
+		t.Errorf("the entry needs %.0f high in a row %.0f high, so it spills over the next rows", h, rowHeight)
+	}
+	shown := row.(*fyne.Container).Objects[1].(*widget.Label).Text
+	if strings.Contains(shown, "\n") || !strings.HasPrefix(shown, first) {
+		t.Errorf("the row shows %q", shown)
+	}
+
+	u.logList.Select(0)
+	d := w.Canvas().Overlays().Top()
+	if d == nil {
+		t.Fatal("clicking the entry showed nothing")
+	}
+	var text []string
+	for _, l := range labelsIn(d) {
+		text = append(text, l.Text)
+	}
+	if !strings.Contains(strings.Join(text, "\n"), "Child: Starting 64 worker threads.") {
+		t.Errorf("the details don't show the whole entry: %q", text)
+	}
+
+	u.copyActivity()
+	if got := fyne.CurrentApp().Clipboard().Content(); !strings.Contains(got, full) {
+		t.Errorf("Copy left out part of the entry: %q", got)
+	}
+}
+
+// labelsIn returns the labels in o and everything inside it.
+func labelsIn(o fyne.CanvasObject) []*widget.Label {
+	var out []*widget.Label
+	switch v := o.(type) {
+	case *widget.Label:
+		return []*widget.Label{v}
+	case *fyne.Container:
+		for _, c := range v.Objects {
+			out = append(out, labelsIn(c)...)
+		}
+	case fyne.Widget:
+		for _, c := range test.WidgetRenderer(v).Objects() {
+			out = append(out, labelsIn(c)...)
+		}
+	}
+	return out
 }
 
 func TestCopyActivity(t *testing.T) {

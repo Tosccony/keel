@@ -146,9 +146,16 @@ func (p *part) open() {
 	}
 }
 
-// menu is the part's own items, then "Start when Keel opens".
+// menu is the part's own items, then "Start when Keel opens". The card
+// is redrawn after any of the part's own items, which can change what it
+// shows (FTP's Show password).
 func (p *part) menu() *fyne.Menu {
 	items := p.svc.Menu()
+	for _, it := range items {
+		if do := it.Action; do != nil {
+			it.Action = func() { do(); p.show() }
+		}
+	}
 	auto := fyne.NewMenuItem("Start when Keel opens", func() {
 		on := !p.settings.Autostart(p.svc.ID())
 		if err := p.settings.SetAutostart(p.svc.ID(), on); err != nil {
