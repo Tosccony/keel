@@ -96,4 +96,21 @@ k web-status | grep -q "not running" || fail "web server still running after web
 out="$(k stop)"
 echo "$out"
 grep -q "^Stopped cleanly" <<<"$out" || fail "MariaDB didn't stop cleanly"
+
+if [ "$MODE" = first ]; then
+  # A first start: an empty websites folder, so Keel's welcome page, and
+  # MariaDB stopped. The page waits about two seconds for MariaDB to refuse
+  # it on Windows, which once made Keel stop a working Apache (issue #3).
+  welcome="$(cygpath -m "$(mktemp -d)")"
+  k sites "$welcome"
+  out="$(k web-start)" || fail "web-start with MariaDB stopped failed: $out"
+  echo "$out"
+  port="$(echo "$out" | sed -n 's|.*http://localhost:\([0-9]*\)/.*|\1|p' | tail -1)"
+  page="$(curl -sS "http://127.0.0.1:$port/")" || fail "the welcome page didn't load"
+  grep -q "Keel is running" <<<"$page" || fail "the welcome page isn't Keel's"
+  grep -q "Not reachable" <<<"$page" || fail "the welcome page didn't notice MariaDB is stopped"
+  k web-stop
+  k sites "$SITES"
+  echo "The web server starts with MariaDB stopped"
+fi
 echo "Windows package OK ($MODE): $KEEL"
