@@ -89,6 +89,10 @@ DirectoryIndex index.php index.html index.htm
 
 # Lets Keel tell its own Apache from another program on the same port.
 Header always set X-Keel-Server "{{.Token}}"
+# Keel asks this address whether Apache is up. Apache answers it by itself,
+# before any website's code or .htaccess, so a slow page can't make a
+# working Apache look like it didn't start.
+Redirect gone {{.ReadyPath}}
 
 # Addresses PHP code can read from $_SERVER.
 SetEnv KEEL_MAIL_INBOX "{{.MailInbox}}"
@@ -386,7 +390,7 @@ func (s *Server) vars() map[string]any {
 		"MimeTypes": slash(s.MimeTypes), "ModulesDir": slash(s.ModulesDir),
 		"PHPModule": slash(s.PHPModule), "Sendmail": s.Sendmail, "Timezone": s.Timezone,
 		"PHPMyAdmin": slash(s.PHPMyAdmin), "ExtensionDir": slash(s.ExtensionDir),
-		"Token": s.token, "Perl": s.Perl,
+		"Token": s.token, "ReadyPath": readyPath, "Perl": s.Perl,
 		"HTTPSPort": s.HTTPSPort, "CertFile": slash(s.CertFile()), "KeyFile": slash(s.KeyFile()),
 	}
 	v["Windows"] = runtime.GOOS == "windows"

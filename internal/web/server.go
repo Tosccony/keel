@@ -212,6 +212,12 @@ func (s *Server) waitPort(ctx context.Context, p *proc.Process, port int, logs .
 	}
 }
 
+// readyPath is the address waitApache asks. Apache answers it by itself
+// (httpd.conf), so the check never runs the websites' PHP, which can take
+// longer than the check waits: Keel's welcome page tries MariaDB, and on
+// Windows a refused connection takes about two seconds.
+const readyPath = "/.keel-ready"
+
 // waitApache waits until Apache itself answers: a reply carrying this
 // start's token. Another program answering on the port doesn't count.
 func (s *Server) waitApache(ctx context.Context) error {
@@ -222,7 +228,7 @@ func (s *Server) waitApache(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	client := &http.Client{Timeout: time.Second}
-	url := "http://127.0.0.1:" + strconv.Itoa(s.Port) + "/"
+	url := "http://127.0.0.1:" + strconv.Itoa(s.Port) + readyPath
 	someoneElse := false
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()

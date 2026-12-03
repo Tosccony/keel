@@ -183,6 +183,23 @@ func TestCustomSettings(t *testing.T) {
 	}
 }
 
+// The start check mustn't depend on the websites. Keel's welcome page
+// tries MariaDB, and on Windows a refused connection takes about two
+// seconds, so with MariaDB stopped the front page is slower than the
+// check's one-second wait (issue #3).
+func TestSlowFrontPageStillStarts(t *testing.T) {
+	s := newTestServer(t)
+	os.WriteFile(filepath.Join(s.Sites, "index.php"), []byte(`<?php usleep(2500000); echo "slow";`), 0o644)
+	s.ReadyTimeout = 6 * time.Second
+	if err := s.Start(context.Background()); err != nil {
+		t.Fatalf("Start with a slow front page: %v", err)
+	}
+	t.Cleanup(func() { s.Stop(context.Background()) })
+	if code, body := get(t, s, "/"); code != 200 || body != "slow" {
+		t.Errorf("GET / = %d %q", code, body)
+	}
+}
+
 func TestStartFailsCleanly(t *testing.T) {
 	s := newTestServer(t)
 	s.Sites = filepath.Join(t.TempDir(), "missing")
